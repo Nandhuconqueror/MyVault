@@ -11,6 +11,7 @@ import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppContainerProvider } from '@/src/app/providers/AppContainerProvider';
+import { AppLockProvider } from '@/src/app/providers/AppLockProvider';
 import { AppThemeProvider, useAppTheme } from '@/src/shared/theme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -30,7 +31,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppThemeProvider>
         <AppContainerProvider>
-          <RootLayoutNav />
+          <AppLockProvider>
+            <RootLayoutNav />
+          </AppLockProvider>
         </AppContainerProvider>
       </AppThemeProvider>
     </SafeAreaProvider>

@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 
 import { logger } from '@/src/core/logging/logger';
 import { reconcileNotifications } from '@/src/features/reminders/application/use-cases/reminderUseCases';
+import { ExpoBiometricAdapter } from '@/src/infrastructure/biometrics/ExpoBiometricAdapter';
 import { ExpoSqliteClient } from '@/src/infrastructure/database/connection/ExpoSqliteClient';
 import { runMigrations } from '@/src/infrastructure/database/migrations';
 import { seedDevelopmentData } from '@/src/infrastructure/database/seed/devSeed';
@@ -23,8 +24,16 @@ export async function initializeApp(): Promise<AppContainer> {
   const fileStore = new ExpoEncryptedFileStore(encryption);
   const notifications = new ExpoNotificationAdapter();
   await notifications.configure();
+  const biometrics = new ExpoBiometricAdapter();
 
-  const container = createAppContainer(db, encryption, fileStore, notifications);
+  const container = createAppContainer(
+    db,
+    encryption,
+    fileStore,
+    notifications,
+    biometrics,
+    keyStore
+  );
 
   if (__DEV__) {
     await seedDevelopmentData({

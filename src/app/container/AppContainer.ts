@@ -11,9 +11,11 @@ import { SqliteReminderRepository } from '@/src/features/reminders/infrastructur
 import { SettingsRepository } from '@/src/features/settings/application/repositories/SettingsRepository';
 import { SqliteSettingsRepository } from '@/src/features/settings/infrastructure/repositories/SqliteSettingsRepository';
 import { DatabaseClient } from '@/src/infrastructure/database/connection/DatabaseClient';
+import { BiometricAdapter } from '@/src/infrastructure/biometrics/BiometricAdapter';
 import { EncryptedFileStore } from '@/src/infrastructure/files/EncryptedFileStore';
 import { NotificationAdapter } from '@/src/infrastructure/notifications/NotificationAdapter';
 import { EncryptionService } from '@/src/infrastructure/security/encryption/EncryptionService';
+import { VaultKeyStore } from '@/src/infrastructure/security/keychain/VaultKeyStore';
 
 export interface AppContainer {
   cards: CardRepository;
@@ -24,13 +26,17 @@ export interface AppContainer {
   settings: SettingsRepository;
   fileStore: EncryptedFileStore;
   notifications: NotificationAdapter;
+  biometrics: BiometricAdapter;
+  keyStore: VaultKeyStore;
 }
 
 export function createAppContainer(
   db: DatabaseClient,
   encryption: EncryptionService,
   fileStore: EncryptedFileStore,
-  notifications: NotificationAdapter
+  notifications: NotificationAdapter,
+  biometrics: BiometricAdapter,
+  keyStore: VaultKeyStore
 ): AppContainer {
   return {
     cards: new SqliteCardRepository(db, encryption),
@@ -41,5 +47,7 @@ export function createAppContainer(
     settings: new SqliteSettingsRepository(db),
     fileStore,
     notifications,
+    biometrics,
+    keyStore,
   };
 }

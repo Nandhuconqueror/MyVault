@@ -1,8 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useAppContainer } from '@/src/app/providers/AppContainerProvider';
+import { useAppLock } from '@/src/app/providers/AppLockProvider';
 import { reconcileNotifications } from '@/src/features/reminders/application/use-cases/reminderUseCases';
+import {
+  APP_LOCK_TIMEOUT_OPTIONS,
+  AppLockTimeoutSeconds,
+  clearAllLocalData,
+  setAppLockEnabled,
+  setAppLockTimeout,
+} from '@/src/features/settings/application/use-cases/securityUseCases';
 import { NotificationPermissionState } from '@/src/infrastructure/notifications/NotificationAdapter';
 import { Card, ScreenContainer, SectionHeader } from '@/src/shared/components';
 import { ThemeMode, useAppTheme } from '@/src/shared/theme';
@@ -16,8 +24,87 @@ const THEME_OPTIONS: { label: string; value: ThemeMode; description: string }[] 
 export function SettingsScreen() {
   const { theme, mode, resolvedScheme, setMode } = useAppTheme();
   const container = useAppContainer();
+  const {
+    appLockEnabled,
+    timeoutSeconds,
+    refreshSecuritySettings,
+    lockNow,
+  } = useAppLock();
   const [permissionState, setPermissionState] =
     useState<NotificationPermissionState>('undetermined');
+  const [isWiping, setIsWiping] = useState(false);
+
+  const handleToggleAppLock = async (nextValue: boolean) => {
+    if (nextValue) {
+      const available = await container.biometrics.isAvailable();
+      if (!available) {
+        Alert.alert(
+          'Biometrics Unavailable',
+          'Set up Face ID, fingerprint, or device passcode in your device settings first.'
+        );
+        return;
+      }
+      const verified = await container.biometrics.authenticate(
+        'Enable MyVault App Lock'
+      );
+      if (!verified) {
+        return;
+      }
+    }
+
+    await setAppLockEnabled(container.settings, nextValue);
+    await refreshSecuritySettings();
+  };
+
+  const handleTimeoutChange = async (nextTimeout: AppLockTimeoutSeconds) => {
+    await setAppLockTimeout(container.settings, nextTimeout);
+    await refreshSecuritySettings();
+  };
+
+  const handleConfirmWipe = () => {
+    Alert.alert(
+      'Erase All Local Data?',
+      'This will permanently delete all cards, documents, encrypted files, payments, events, reminders, and encryption keys from this device.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Final Confirmation',
+              'Deleted data cannot be recovered. Are you sure you want to wipe MyVault?',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Erase Everything',
+                  style: 'destructive',
+                  onPress: async () => {
+                    setIsWiping(true);
+                    try {
+                      await clearAllLocalData(container);
+                      await refreshSecuritySettings();
+                      Alert.alert(
+                        'Vault Cleared',
+                        'All local records, encrypted files, and keys have been erased.'
+                      );
+                    } catch {
+                      Alert.alert(
+                        'Erase Failed',
+                        'Unable to complete full local data deletion.'
+                      );
+                    } finally {
+                      setIsWiping(false);
+                    }
+                  },
+                },
+              ]
+            );
+          },
+        },
+      ]
+    );
+  };
 
   useEffect(() => {
     let active = true;
@@ -153,6 +240,91 @@ export function SettingsScreen() {
         </View>
       </Card>
 
+      <SectionHeader title="Security & App Lock" />
+      <Card>
+        <View style={styles.switchRow}>
+          <View style={styles.optionText}>
+            <Text style={[theme.typography.subheading, { color: theme.colors.textPrimary }]}>
+              Biometric / Device Lock
+            </Text>
+            <Text
+              style={[
+                theme.typography.caption,
+                { color: theme.colors.textSecondary, marginTop: 2 },
+              ]}
+            >
+              Require Face ID, fingerprint, or passcode to open MyVault
+            </Text>
+          </View>
+          <Switch
+            value={appLockEnabled}
+            onValueChange={(val) => {
+              void handleToggleAppLock(val);
+            }}
+          />
+        </View>
+
+        {appLockEnabled ? (
+          <View style={{ marginTop: theme.spacing.md, gap: theme.spacing.sm }}>
+            <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
+              Lock Timeout After Backgrounding
+            </Text>
+            <View style={[styles.timeoutRow, { gap: theme.spacing.xs }]}>
+              {APP_LOCK_TIMEOUT_OPTIONS.map((opt) => {
+                const selected = timeoutSeconds === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    onPress={() => {
+                      void handleTimeoutChange(opt.value);
+                    }}
+                    style={[
+                      styles.timeoutChip,
+                      {
+                        backgroundColor: selected
+                          ? theme.colors.primarySoft
+                          : theme.colors.surfaceElevated,
+                        borderColor: selected
+                          ? theme.colors.primary
+                          : theme.colors.border,
+                        borderRadius: theme.radius.pill,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        {
+                          color: selected
+                            ? theme.colors.primary
+                            : theme.colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Pressable
+              onPress={lockNow}
+              style={[
+                styles.syncButton,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderRadius: theme.radius.md,
+                },
+              ]}
+            >
+              <Text style={[theme.typography.subheading, { color: theme.colors.primary }]}>
+                Lock Vault Now
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </Card>
+
       <SectionHeader title="Notifications" />
       <Card>
         <Text style={[theme.typography.subheading, { color: theme.colors.textPrimary }]}>
@@ -198,8 +370,25 @@ export function SettingsScreen() {
             { color: theme.colors.textSecondary, marginTop: theme.spacing.xs },
           ]}
         >
-          MyVault stores all records locally on your device with no backend, cloud sync, or analytics. Biometric lock, encrypted storage, and data wipe controls will be added in upcoming phases.
+          MyVault stores all records locally on your device with no backend, cloud sync, or analytics. Encryption keys stay in Keychain/Keystore and are not migrated across unencrypted backups.
         </Text>
+        <Pressable
+          onPress={handleConfirmWipe}
+          disabled={isWiping}
+          style={[
+            styles.wipeButton,
+            {
+              borderColor: theme.colors.danger,
+              borderRadius: theme.radius.md,
+              marginTop: theme.spacing.md,
+              opacity: isWiping ? 0.6 : 1,
+            },
+          ]}
+        >
+          <Text style={[theme.typography.subheading, { color: theme.colors.danger }]}>
+            {isWiping ? 'Erasing All Data...' : 'Clear All Local Data'}
+          </Text>
+        </Pressable>
       </Card>
     </ScreenContainer>
   );
@@ -235,5 +424,24 @@ const styles = StyleSheet.create({
   syncButton: {
     alignItems: 'center',
     paddingVertical: 10,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  timeoutRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  timeoutChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+  },
+  wipeButton: {
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderWidth: 1,
   },
 });
