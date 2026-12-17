@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatMaskedCardNumber } from '@/src/features/cards/domain/rules/cardFormatting';
 import { useDashboard } from '@/src/features/dashboard/presentation/hooks/useDashboard';
+import { formatPaiseToRupees } from '@/src/features/payments/domain/rules/money';
 import {
   Card,
   EmptyState,
@@ -37,12 +38,6 @@ function QuickStat({ label, value }: QuickStatProps) {
       </Text>
     </Card>
   );
-}
-
-function formatMinorInr(amountMinor: number | null, currency: string): string {
-  if (amountMinor === null) return 'Amount unset';
-  const major = (amountMinor / 100).toFixed(2);
-  return `${currency} ${major}`;
 }
 
 export function DashboardScreen() {
@@ -300,7 +295,7 @@ export function DashboardScreen() {
                       { color: theme.colors.primary },
                     ]}
                   >
-                    {formatMinorInr(payment.amountMinor, payment.currency)}
+                    {formatPaiseToRupees(payment.amountMinor, payment.currency)}
                   </Text>
                 </View>
                 <Text
