@@ -66,7 +66,12 @@ describe('SQLite repositories CRUD', () => {
   });
 
   it('performs CRUD on documents', async () => {
-    const repo = new SqliteDocumentRepository(db);
+    const keyStore = new InMemoryVaultKeyStore();
+    const encryption = new AesGcmEncryptionService(
+      keyStore,
+      async (count) => new Uint8Array(randomBytes(count))
+    );
+    const repo = new SqliteDocumentRepository(db, encryption);
     const created = await repo.create({
       documentType: 'passport',
       title: 'Passport',

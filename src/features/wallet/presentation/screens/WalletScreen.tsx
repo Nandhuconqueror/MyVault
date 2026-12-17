@@ -124,6 +124,30 @@ export function WalletScreen() {
         })}
       </View>
 
+      <SectionHeader
+        title="Document Vault"
+        actionLabel="Open Vault"
+        onActionPress={() => router.push('/documents')}
+      />
+      <Pressable
+        onPress={() => router.push('/documents')}
+        accessibilityRole="button"
+      >
+        <SurfaceCard elevated>
+          <Text style={[theme.typography.subheading, { color: theme.colors.textPrimary }]}>
+            Encrypted Identity & Vehicle Documents
+          </Text>
+          <Text
+            style={[
+              theme.typography.body,
+              { color: theme.colors.textSecondary, marginTop: 4 },
+            ]}
+          >
+            Manage Aadhaar, PAN, Driving Licence, Passport, RC, Insurance, and encrypted PDF/image attachments.
+          </Text>
+        </SurfaceCard>
+      </Pressable>
+
       <SectionHeader title={`Payment Cards (${cards.length})`} />
 
       {isLoading ? (

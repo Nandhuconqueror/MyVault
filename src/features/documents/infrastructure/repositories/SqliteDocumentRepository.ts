@@ -1,44 +1,79 @@
 import { nowIsoTimestamp } from '@/src/core/utils/date';
 import { generateId } from '@/src/core/utils/uuid';
 import { DatabaseClient } from '@/src/infrastructure/database/connection/DatabaseClient';
+import {
+  EncryptionError,
+  EncryptionService,
+} from '@/src/infrastructure/security/encryption/EncryptionService';
 
 import {
   CreateDocumentInput,
   DocumentRecord,
+  DocumentType,
   UpdateDocumentInput,
 } from '../../domain/entities/Document';
 import { DocumentRepository } from '../../domain/repositories/DocumentRepository';
 
+interface EncryptedDocumentRow {
+  id: string;
+  encryptedPayload: string;
+  nonce: string;
+  authTag: string;
+  keyVersion: number;
+  encryptionVersion: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface DocumentSecretPayload {
+  documentType: DocumentType;
+  title: string;
+  issuer: string | null;
+  maskedReference: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+  encryptedFilePath: string | null;
+  mimeType: string | null;
+  notes: string | null;
+}
+
 export class SqliteDocumentRepository implements DocumentRepository {
-  constructor(private readonly db: DatabaseClient) {}
+  constructor(
+    private readonly db: DatabaseClient,
+    private readonly encryption: EncryptionService
+  ) {}
 
   async getAll(): Promise<DocumentRecord[]> {
-    return this.db.getAllAsync<DocumentRecord>(
-      `SELECT id, documentType, title, issuer, maskedReference, issueDate,
-              expiryDate, encryptedFilePath, mimeType, notes,
-              createdAt, updatedAt
+    const rows = await this.db.getAllAsync<EncryptedDocumentRow>(
+      `SELECT id, encryptedPayload, nonce, authTag, keyVersion,
+              encryptionVersion, createdAt, updatedAt
        FROM documents
        ORDER BY updatedAt DESC;`
     );
+
+    const documents: DocumentRecord[] = [];
+    for (const row of rows) {
+      documents.push(await this.decryptRow(row));
+    }
+    return documents;
   }
 
   async getById(id: string): Promise<DocumentRecord | null> {
-    return this.db.getFirstAsync<DocumentRecord>(
-      `SELECT id, documentType, title, issuer, maskedReference, issueDate,
-              expiryDate, encryptedFilePath, mimeType, notes,
-              createdAt, updatedAt
+    const row = await this.db.getFirstAsync<EncryptedDocumentRow>(
+      `SELECT id, encryptedPayload, nonce, authTag, keyVersion,
+              encryptionVersion, createdAt, updatedAt
        FROM documents
        WHERE id = ?;`,
       [id]
     );
+    return row ? this.decryptRow(row) : null;
   }
 
   async create(input: CreateDocumentInput): Promise<DocumentRecord> {
     const id = generateId();
     const now = nowIsoTimestamp();
 
-    const record: DocumentRecord = {
-      id,
+    const secretPayload: DocumentSecretPayload = {
       documentType: input.documentType,
       title: input.title,
       issuer: input.issuer ?? null,
@@ -48,33 +83,35 @@ export class SqliteDocumentRepository implements DocumentRepository {
       encryptedFilePath: input.encryptedFilePath ?? null,
       mimeType: input.mimeType ?? null,
       notes: input.notes ?? null,
-      createdAt: now,
-      updatedAt: now,
     };
+
+    const encrypted = await this.encryption.encryptString(
+      JSON.stringify(secretPayload)
+    );
 
     await this.db.runAsync(
       `INSERT INTO documents (
-        id, documentType, title, issuer, maskedReference, issueDate,
-        expiryDate, encryptedFilePath, mimeType, notes,
-        createdAt, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        id, encryptedPayload, nonce, authTag, keyVersion,
+        encryptionVersion, createdAt, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
       [
-        record.id,
-        record.documentType,
-        record.title,
-        record.issuer,
-        record.maskedReference,
-        record.issueDate,
-        record.expiryDate,
-        record.encryptedFilePath,
-        record.mimeType,
-        record.notes,
-        record.createdAt,
-        record.updatedAt,
+        id,
+        encrypted.ciphertext,
+        encrypted.nonce,
+        encrypted.authTag,
+        encrypted.keyVersion,
+        encrypted.encryptionVersion,
+        now,
+        now,
       ]
     );
 
-    return record;
+    return {
+      id,
+      ...secretPayload,
+      createdAt: now,
+      updatedAt: now,
+    };
   }
 
   async update(
@@ -86,8 +123,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
       return null;
     }
 
-    const updated: DocumentRecord = {
-      ...existing,
+    const updatedSecret: DocumentSecretPayload = {
       documentType: input.documentType ?? existing.documentType,
       title: input.title ?? existing.title,
       issuer: input.issuer !== undefined ? input.issuer : existing.issuer,
@@ -105,31 +141,35 @@ export class SqliteDocumentRepository implements DocumentRepository {
           : existing.encryptedFilePath,
       mimeType: input.mimeType !== undefined ? input.mimeType : existing.mimeType,
       notes: input.notes !== undefined ? input.notes : existing.notes,
-      updatedAt: nowIsoTimestamp(),
     };
+
+    const updatedAt = nowIsoTimestamp();
+    const encrypted = await this.encryption.encryptString(
+      JSON.stringify(updatedSecret)
+    );
 
     await this.db.runAsync(
       `UPDATE documents
-       SET documentType = ?, title = ?, issuer = ?, maskedReference = ?,
-           issueDate = ?, expiryDate = ?, encryptedFilePath = ?, mimeType = ?,
-           notes = ?, updatedAt = ?
+       SET encryptedPayload = ?, nonce = ?, authTag = ?, keyVersion = ?,
+           encryptionVersion = ?, updatedAt = ?
        WHERE id = ?;`,
       [
-        updated.documentType,
-        updated.title,
-        updated.issuer,
-        updated.maskedReference,
-        updated.issueDate,
-        updated.expiryDate,
-        updated.encryptedFilePath,
-        updated.mimeType,
-        updated.notes,
-        updated.updatedAt,
+        encrypted.ciphertext,
+        encrypted.nonce,
+        encrypted.authTag,
+        encrypted.keyVersion,
+        encrypted.encryptionVersion,
+        updatedAt,
         id,
       ]
     );
 
-    return updated;
+    return {
+      id,
+      ...updatedSecret,
+      createdAt: existing.createdAt,
+      updatedAt,
+    };
   }
 
   async delete(id: string): Promise<boolean> {
@@ -142,5 +182,37 @@ export class SqliteDocumentRepository implements DocumentRepository {
 
   async deleteAll(): Promise<void> {
     await this.db.runAsync('DELETE FROM documents;');
+  }
+
+  private async decryptRow(row: EncryptedDocumentRow): Promise<DocumentRecord> {
+    const plaintext = await this.encryption.decryptString({
+      ciphertext: row.encryptedPayload,
+      nonce: row.nonce,
+      authTag: row.authTag,
+      keyVersion: row.keyVersion,
+      encryptionVersion: row.encryptionVersion,
+    });
+
+    let parsed: DocumentSecretPayload;
+    try {
+      parsed = JSON.parse(plaintext) as DocumentSecretPayload;
+    } catch {
+      throw new EncryptionError('Corrupt decrypted document payload');
+    }
+
+    return {
+      id: row.id,
+      documentType: parsed.documentType,
+      title: parsed.title,
+      issuer: parsed.issuer,
+      maskedReference: parsed.maskedReference,
+      issueDate: parsed.issueDate,
+      expiryDate: parsed.expiryDate,
+      encryptedFilePath: parsed.encryptedFilePath,
+      mimeType: parsed.mimeType,
+      notes: parsed.notes,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
   }
 }

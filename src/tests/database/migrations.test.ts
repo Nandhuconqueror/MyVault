@@ -16,7 +16,7 @@ describe('SQLite migrations', () => {
 
   it('initializes all tables on a fresh database and is idempotent', async () => {
     const firstRun = await runMigrations(db);
-    expect(firstRun).toEqual([1, 2]);
+    expect(firstRun).toEqual([1, 2, 3]);
 
     const secondRun = await runMigrations(db);
     expect(secondRun).toEqual([]);
@@ -44,8 +44,8 @@ describe('SQLite migrations', () => {
     await runMigrations(db);
 
     const failingMigration: Migration = {
-      version: 3,
-      name: '003_failing',
+      version: 4,
+      name: '004_failing',
       async up(client) {
         await client.execAsync('CREATE TABLE temp_test (id TEXT PRIMARY KEY);');
         throw new Error('Simulated migration failure');
@@ -59,7 +59,7 @@ describe('SQLite migrations', () => {
     const applied = await db.getAllAsync<{ version: number }>(
       'SELECT version FROM schema_migrations ORDER BY version ASC;'
     );
-    expect(applied.map((row) => row.version)).toEqual([1, 2]);
+    expect(applied.map((row) => row.version)).toEqual([1, 2, 3]);
 
     const tempTable = await db.getFirstAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'temp_test';"

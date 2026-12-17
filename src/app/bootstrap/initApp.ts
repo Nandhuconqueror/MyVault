@@ -4,6 +4,7 @@ import { logger } from '@/src/core/logging/logger';
 import { ExpoSqliteClient } from '@/src/infrastructure/database/connection/ExpoSqliteClient';
 import { runMigrations } from '@/src/infrastructure/database/migrations';
 import { seedDevelopmentData } from '@/src/infrastructure/database/seed/devSeed';
+import { ExpoEncryptedFileStore } from '@/src/infrastructure/files/ExpoEncryptedFileStore';
 import { AesGcmEncryptionService } from '@/src/infrastructure/security/encryption/AesGcmEncryptionService';
 import { SecureStoreVaultKeyStore } from '@/src/infrastructure/security/keychain/SecureStoreVaultKeyStore';
 
@@ -17,7 +18,8 @@ export async function initializeApp(): Promise<AppContainer> {
   const encryption = new AesGcmEncryptionService(keyStore, (count) =>
     Crypto.getRandomBytesAsync(count)
   );
-  const container = createAppContainer(db, encryption);
+  const fileStore = new ExpoEncryptedFileStore(encryption);
+  const container = createAppContainer(db, encryption, fileStore);
 
   if (__DEV__) {
     await seedDevelopmentData({

@@ -59,6 +59,9 @@ function RootLayoutNav() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="cards/add" options={{ title: 'Add Card' }} />
         <Stack.Screen name="cards/[id]" options={{ title: 'Card Details' }} />
+        <Stack.Screen name="documents/index" options={{ title: 'Document Vault' }} />
+        <Stack.Screen name="documents/add" options={{ title: 'Add Document' }} />
+        <Stack.Screen name="documents/[id]" options={{ title: 'Document Details' }} />
       </Stack>
     </NavigationThemeProvider>
   );
