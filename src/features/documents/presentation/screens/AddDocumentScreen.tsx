@@ -4,6 +4,10 @@ import { Alert, Text } from 'react-native';
 
 import { useAppContainer } from '@/src/app/providers/AppContainerProvider';
 import { logger } from '@/src/core/logging/logger';
+import {
+  reconcileNotifications,
+  syncDefaultRemindersForReference,
+} from '@/src/features/reminders/application/use-cases/reminderUseCases';
 import { ScreenContainer } from '@/src/shared/components';
 import { useAppTheme } from '@/src/shared/theme';
 
@@ -15,7 +19,8 @@ import { CreateDocumentInput } from '../../domain/entities/Document';
 import { DocumentForm } from '../forms/DocumentForm';
 
 export function AddDocumentScreen() {
-  const { documents: docRepo, fileStore } = useAppContainer();
+  const container = useAppContainer();
+  const { documents: docRepo, fileStore } = container;
   const { theme } = useAppTheme();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -25,7 +30,16 @@ export function AddDocumentScreen() {
   ) => {
     setIsSubmitting(true);
     try {
-      await importDocument(docRepo, fileStore, input, pickedFile);
+      const created = await importDocument(docRepo, fileStore, input, pickedFile);
+      if (created.expiryDate) {
+        await syncDefaultRemindersForReference(
+          container.reminders,
+          'document',
+          created.id,
+          [30, 7, 1]
+        );
+        await reconcileNotifications(container, container.notifications);
+      }
       router.back();
     } catch {
       logger.error('Documents', 'Failed to encrypt and import document');

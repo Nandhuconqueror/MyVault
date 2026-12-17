@@ -4,6 +4,10 @@ import { Alert, Text } from 'react-native';
 
 import { useAppContainer } from '@/src/app/providers/AppContainerProvider';
 import { logger } from '@/src/core/logging/logger';
+import {
+  reconcileNotifications,
+  syncDefaultRemindersForReference,
+} from '@/src/features/reminders/application/use-cases/reminderUseCases';
 import { ScreenContainer } from '@/src/shared/components';
 import { useAppTheme } from '@/src/shared/theme';
 
@@ -12,14 +16,22 @@ import { CreatePaymentInput } from '../../domain/entities/Payment';
 import { PaymentForm } from '../forms/PaymentForm';
 
 export function AddPaymentScreen() {
-  const { payments: paymentRepo } = useAppContainer();
+  const container = useAppContainer();
+  const { payments: paymentRepo } = container;
   const { theme } = useAppTheme();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleCreate = async (input: CreatePaymentInput) => {
     setIsSubmitting(true);
     try {
-      await createPayment(paymentRepo, input);
+      const created = await createPayment(paymentRepo, input);
+      await syncDefaultRemindersForReference(
+        container.reminders,
+        'payment',
+        created.id,
+        [7, 3, 1, 0]
+      );
+      await reconcileNotifications(container, container.notifications);
       router.back();
     } catch {
       logger.error('Payments', 'Failed to create payment');

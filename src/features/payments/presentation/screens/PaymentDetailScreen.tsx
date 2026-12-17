@@ -5,6 +5,11 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppContainer } from '@/src/app/providers/AppContainerProvider';
 import { logger } from '@/src/core/logging/logger';
 import {
+  deleteRemindersForReference,
+  reconcileNotifications,
+  syncDefaultRemindersForReference,
+} from '@/src/features/reminders/application/use-cases/reminderUseCases';
+import {
   Card,
   EmptyState,
   LoadingState,
@@ -32,7 +37,8 @@ import { PaymentForm } from '../forms/PaymentForm';
 
 export function PaymentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { payments: paymentRepo } = useAppContainer();
+  const container = useAppContainer();
+  const { payments: paymentRepo } = container;
   const { theme } = useAppTheme();
 
   const [payment, setPayment] = useState<Payment | null>(null);
@@ -93,6 +99,15 @@ export function PaymentDetailScreen() {
     try {
       const result = await markPaymentAsPaid(paymentRepo, payment.id);
       if (result) {
+        if (result.nextOccurrence) {
+          await syncDefaultRemindersForReference(
+            container.reminders,
+            'payment',
+            result.nextOccurrence.id,
+            [7, 3, 1, 0]
+          );
+        }
+        await reconcileNotifications(container, container.notifications);
         await loadData();
         if (result.nextOccurrence) {
           Alert.alert(
@@ -114,6 +129,7 @@ export function PaymentDetailScreen() {
     setIsSubmitting(true);
     try {
       await skipPayment(paymentRepo, payment.id);
+      await reconcileNotifications(container, container.notifications);
       await loadData();
     } catch {
       logger.error('Payments', 'Failed to skip payment');
@@ -129,6 +145,7 @@ export function PaymentDetailScreen() {
     try {
       const updated = await updatePayment(paymentRepo, payment.id, input);
       if (updated) {
+        await reconcileNotifications(container, container.notifications);
         setPayment(updated);
         setIsEditing(false);
       }
@@ -152,7 +169,13 @@ export function PaymentDetailScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
+              await deleteRemindersForReference(
+                container.reminders,
+                'payment',
+                payment.id
+              );
               await deletePayment(paymentRepo, payment.id);
+              await reconcileNotifications(container, container.notifications);
               router.back();
             } catch {
               logger.error('Payments', 'Failed to delete payment');

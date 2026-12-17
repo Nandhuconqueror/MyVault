@@ -1,10 +1,12 @@
 import * as Crypto from 'expo-crypto';
 
 import { logger } from '@/src/core/logging/logger';
+import { reconcileNotifications } from '@/src/features/reminders/application/use-cases/reminderUseCases';
 import { ExpoSqliteClient } from '@/src/infrastructure/database/connection/ExpoSqliteClient';
 import { runMigrations } from '@/src/infrastructure/database/migrations';
 import { seedDevelopmentData } from '@/src/infrastructure/database/seed/devSeed';
 import { ExpoEncryptedFileStore } from '@/src/infrastructure/files/ExpoEncryptedFileStore';
+import { ExpoNotificationAdapter } from '@/src/infrastructure/notifications/ExpoNotificationAdapter';
 import { AesGcmEncryptionService } from '@/src/infrastructure/security/encryption/AesGcmEncryptionService';
 import { SecureStoreVaultKeyStore } from '@/src/infrastructure/security/keychain/SecureStoreVaultKeyStore';
 
@@ -19,7 +21,10 @@ export async function initializeApp(): Promise<AppContainer> {
     Crypto.getRandomBytesAsync(count)
   );
   const fileStore = new ExpoEncryptedFileStore(encryption);
-  const container = createAppContainer(db, encryption, fileStore);
+  const notifications = new ExpoNotificationAdapter();
+  await notifications.configure();
+
+  const container = createAppContainer(db, encryption, fileStore, notifications);
 
   if (__DEV__) {
     await seedDevelopmentData({
@@ -29,6 +34,18 @@ export async function initializeApp(): Promise<AppContainer> {
       events: container.events,
     });
   }
+
+  await reconcileNotifications(
+    {
+      reminders: container.reminders,
+      payments: container.payments,
+      documents: container.documents,
+      events: container.events,
+    },
+    notifications
+  ).catch(() => {
+    logger.warn('Bootstrap', 'Notification reconciliation skipped');
+  });
 
   logger.info('Bootstrap', 'Application database initialized');
   return container;

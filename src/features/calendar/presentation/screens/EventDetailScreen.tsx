@@ -5,6 +5,10 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppContainer } from '@/src/app/providers/AppContainerProvider';
 import { logger } from '@/src/core/logging/logger';
 import {
+  deleteRemindersForReference,
+  reconcileNotifications,
+} from '@/src/features/reminders/application/use-cases/reminderUseCases';
+import {
   Card,
   EmptyState,
   LoadingState,
@@ -26,7 +30,8 @@ import { EventForm } from '../forms/EventForm';
 
 export function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { events: eventRepo } = useAppContainer();
+  const container = useAppContainer();
+  const { events: eventRepo } = container;
   const { theme } = useAppTheme();
 
   const [event, setEvent] = useState<CalendarEvent | null>(null);
@@ -62,6 +67,7 @@ export function EventDetailScreen() {
     try {
       const updated = await updateEvent(eventRepo, event.id, input);
       if (updated) {
+        await reconcileNotifications(container, container.notifications);
         setEvent(updated);
         setIsEditing(false);
       }
@@ -82,7 +88,13 @@ export function EventDetailScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
+            await deleteRemindersForReference(
+              container.reminders,
+              'event',
+              event.id
+            );
             await deleteEvent(eventRepo, event.id);
+            await reconcileNotifications(container, container.notifications);
             router.back();
           } catch {
             logger.error('Calendar', 'Failed to delete event');

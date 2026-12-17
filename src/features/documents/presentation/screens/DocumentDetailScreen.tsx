@@ -16,6 +16,11 @@ import {
 import { useAppContainer } from '@/src/app/providers/AppContainerProvider';
 import { logger } from '@/src/core/logging/logger';
 import {
+  deleteRemindersForReference,
+  reconcileNotifications,
+  syncDefaultRemindersForReference,
+} from '@/src/features/reminders/application/use-cases/reminderUseCases';
+import {
   Card,
   EmptyState,
   LoadingState,
@@ -42,7 +47,8 @@ import { DocumentForm } from '../forms/DocumentForm';
 
 export function DocumentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { documents: docRepo, fileStore } = useAppContainer();
+  const container = useAppContainer();
+  const { documents: docRepo, fileStore } = container;
   const { theme } = useAppTheme();
 
   const [document, setDocument] = useState<DocumentRecord | null>(null);
@@ -89,6 +95,21 @@ export function DocumentDetailScreen() {
         pickedFile
       );
       if (updated) {
+        if (updated.expiryDate) {
+          await syncDefaultRemindersForReference(
+            container.reminders,
+            'document',
+            updated.id,
+            [30, 7, 1]
+          );
+        } else {
+          await deleteRemindersForReference(
+            container.reminders,
+            'document',
+            updated.id
+          );
+        }
+        await reconcileNotifications(container, container.notifications);
         setDocument(updated);
         setIsEditing(false);
       }
@@ -164,7 +185,13 @@ export function DocumentDetailScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
+              await deleteRemindersForReference(
+                container.reminders,
+                'document',
+                document.id
+              );
               await deleteDocument(docRepo, fileStore, document.id);
+              await reconcileNotifications(container, container.notifications);
               router.back();
             } catch {
               logger.error('Documents', 'Failed to delete document');
