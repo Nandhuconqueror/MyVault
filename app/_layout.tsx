@@ -10,6 +10,7 @@ import { useEffect } from 'react';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppContainerProvider } from '@/src/app/providers/AppContainerProvider';
 import { AppThemeProvider, useAppTheme } from '@/src/shared/theme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -28,7 +29,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppThemeProvider>
-        <RootLayoutNav />
+        <AppContainerProvider>
+          <RootLayoutNav />
+        </AppContainerProvider>
       </AppThemeProvider>
     </SafeAreaProvider>
   );
