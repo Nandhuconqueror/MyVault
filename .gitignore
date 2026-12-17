@@ -9,32 +9,50 @@ dist/
 web-build/
 expo-env.d.ts
 
-# Native
+# Native & signing credentials
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
 *.mobileprovision
+*.pem
+*.cer
+*.crt
 
 # Metro
 .metro-health-check*
 
-# debug
+# debug & logs
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
 
-# macOS
+# OS
 .DS_Store
-*.pem
+Thumbs.db
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
 
-# typescript
+# local databases & vault storage
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.enc
+*.vault
+vault/
+encrypted/
+
+# typescript & tests
 *.tsbuildinfo
+coverage/
 
 # generated native folders
 /ios
