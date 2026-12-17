@@ -1,40 +1,80 @@
 import { nowIsoTimestamp } from '@/src/core/utils/date';
 import { generateId } from '@/src/core/utils/uuid';
 import { DatabaseClient } from '@/src/infrastructure/database/connection/DatabaseClient';
+import {
+  EncryptionError,
+  EncryptionService,
+} from '@/src/infrastructure/security/encryption/EncryptionService';
 
-import { Card, CreateCardInput, UpdateCardInput } from '../../domain/entities/Card';
+import {
+  Card,
+  CardType,
+  CreateCardInput,
+  UpdateCardInput,
+} from '../../domain/entities/Card';
 import { CardRepository } from '../../domain/repositories/CardRepository';
 
+interface EncryptedCardRow {
+  id: string;
+  encryptedPayload: string;
+  nonce: string;
+  authTag: string;
+  keyVersion: number;
+  encryptionVersion: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface CardSecretPayload {
+  cardName: string;
+  bankName: string | null;
+  cardType: CardType;
+  network: string | null;
+  lastFourDigits: string | null;
+  expiryMonth: number | null;
+  expiryYear: number | null;
+  billingDay: number | null;
+  dueDay: number | null;
+  notes: string | null;
+}
+
 export class SqliteCardRepository implements CardRepository {
-  constructor(private readonly db: DatabaseClient) {}
+  constructor(
+    private readonly db: DatabaseClient,
+    private readonly encryption: EncryptionService
+  ) {}
 
   async getAll(): Promise<Card[]> {
-    return this.db.getAllAsync<Card>(
-      `SELECT id, cardName, bankName, cardType, network, lastFourDigits,
-              expiryMonth, expiryYear, billingDay, dueDay, notes,
-              createdAt, updatedAt
+    const rows = await this.db.getAllAsync<EncryptedCardRow>(
+      `SELECT id, encryptedPayload, nonce, authTag, keyVersion,
+              encryptionVersion, createdAt, updatedAt
        FROM cards
        ORDER BY updatedAt DESC;`
     );
+
+    const cards: Card[] = [];
+    for (const row of rows) {
+      cards.push(await this.decryptRow(row));
+    }
+    return cards;
   }
 
   async getById(id: string): Promise<Card | null> {
-    return this.db.getFirstAsync<Card>(
-      `SELECT id, cardName, bankName, cardType, network, lastFourDigits,
-              expiryMonth, expiryYear, billingDay, dueDay, notes,
-              createdAt, updatedAt
+    const row = await this.db.getFirstAsync<EncryptedCardRow>(
+      `SELECT id, encryptedPayload, nonce, authTag, keyVersion,
+              encryptionVersion, createdAt, updatedAt
        FROM cards
        WHERE id = ?;`,
       [id]
     );
+    return row ? this.decryptRow(row) : null;
   }
 
   async create(input: CreateCardInput): Promise<Card> {
     const id = generateId();
     const now = nowIsoTimestamp();
 
-    const record: Card = {
-      id,
+    const secretPayload: CardSecretPayload = {
       cardName: input.cardName,
       bankName: input.bankName ?? null,
       cardType: input.cardType,
@@ -45,34 +85,35 @@ export class SqliteCardRepository implements CardRepository {
       billingDay: input.billingDay ?? null,
       dueDay: input.dueDay ?? null,
       notes: input.notes ?? null,
-      createdAt: now,
-      updatedAt: now,
     };
+
+    const encrypted = await this.encryption.encryptString(
+      JSON.stringify(secretPayload)
+    );
 
     await this.db.runAsync(
       `INSERT INTO cards (
-        id, cardName, bankName, cardType, network, lastFourDigits,
-        expiryMonth, expiryYear, billingDay, dueDay, notes,
-        createdAt, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        id, encryptedPayload, nonce, authTag, keyVersion,
+        encryptionVersion, createdAt, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
       [
-        record.id,
-        record.cardName,
-        record.bankName,
-        record.cardType,
-        record.network,
-        record.lastFourDigits,
-        record.expiryMonth,
-        record.expiryYear,
-        record.billingDay,
-        record.dueDay,
-        record.notes,
-        record.createdAt,
-        record.updatedAt,
+        id,
+        encrypted.ciphertext,
+        encrypted.nonce,
+        encrypted.authTag,
+        encrypted.keyVersion,
+        encrypted.encryptionVersion,
+        now,
+        now,
       ]
     );
 
-    return record;
+    return {
+      id,
+      ...secretPayload,
+      createdAt: now,
+      updatedAt: now,
+    };
   }
 
   async update(id: string, input: UpdateCardInput): Promise<Card | null> {
@@ -81,8 +122,7 @@ export class SqliteCardRepository implements CardRepository {
       return null;
     }
 
-    const updated: Card = {
-      ...existing,
+    const updatedSecret: CardSecretPayload = {
       cardName: input.cardName ?? existing.cardName,
       bankName: input.bankName !== undefined ? input.bankName : existing.bankName,
       cardType: input.cardType ?? existing.cardType,
@@ -101,32 +141,35 @@ export class SqliteCardRepository implements CardRepository {
         input.billingDay !== undefined ? input.billingDay : existing.billingDay,
       dueDay: input.dueDay !== undefined ? input.dueDay : existing.dueDay,
       notes: input.notes !== undefined ? input.notes : existing.notes,
-      updatedAt: nowIsoTimestamp(),
     };
+
+    const updatedAt = nowIsoTimestamp();
+    const encrypted = await this.encryption.encryptString(
+      JSON.stringify(updatedSecret)
+    );
 
     await this.db.runAsync(
       `UPDATE cards
-       SET cardName = ?, bankName = ?, cardType = ?, network = ?,
-           lastFourDigits = ?, expiryMonth = ?, expiryYear = ?,
-           billingDay = ?, dueDay = ?, notes = ?, updatedAt = ?
+       SET encryptedPayload = ?, nonce = ?, authTag = ?, keyVersion = ?,
+           encryptionVersion = ?, updatedAt = ?
        WHERE id = ?;`,
       [
-        updated.cardName,
-        updated.bankName,
-        updated.cardType,
-        updated.network,
-        updated.lastFourDigits,
-        updated.expiryMonth,
-        updated.expiryYear,
-        updated.billingDay,
-        updated.dueDay,
-        updated.notes,
-        updated.updatedAt,
+        encrypted.ciphertext,
+        encrypted.nonce,
+        encrypted.authTag,
+        encrypted.keyVersion,
+        encrypted.encryptionVersion,
+        updatedAt,
         id,
       ]
     );
 
-    return updated;
+    return {
+      id,
+      ...updatedSecret,
+      createdAt: existing.createdAt,
+      updatedAt,
+    };
   }
 
   async delete(id: string): Promise<boolean> {
@@ -138,5 +181,38 @@ export class SqliteCardRepository implements CardRepository {
 
   async deleteAll(): Promise<void> {
     await this.db.runAsync('DELETE FROM cards;');
+  }
+
+  private async decryptRow(row: EncryptedCardRow): Promise<Card> {
+    const plaintext = await this.encryption.decryptString({
+      ciphertext: row.encryptedPayload,
+      nonce: row.nonce,
+      authTag: row.authTag,
+      keyVersion: row.keyVersion,
+      encryptionVersion: row.encryptionVersion,
+    });
+
+    let parsed: CardSecretPayload;
+    try {
+      parsed = JSON.parse(plaintext) as CardSecretPayload;
+    } catch {
+      throw new EncryptionError('Corrupt decrypted card payload');
+    }
+
+    return {
+      id: row.id,
+      cardName: parsed.cardName,
+      bankName: parsed.bankName,
+      cardType: parsed.cardType,
+      network: parsed.network,
+      lastFourDigits: parsed.lastFourDigits,
+      expiryMonth: parsed.expiryMonth,
+      expiryYear: parsed.expiryYear,
+      billingDay: parsed.billingDay,
+      dueDay: parsed.dueDay,
+      notes: parsed.notes,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
   }
 }

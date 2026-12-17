@@ -57,6 +57,8 @@ function RootLayoutNav() {
       <StatusBar style={resolvedScheme === 'dark' ? 'light' : 'dark'} />
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="cards/add" options={{ title: 'Add Card' }} />
+        <Stack.Screen name="cards/[id]" options={{ title: 'Card Details' }} />
       </Stack>
     </NavigationThemeProvider>
   );

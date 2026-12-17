@@ -3,9 +3,13 @@ import { nowIsoTimestamp } from '@/src/core/utils/date';
 
 import { DatabaseClient } from '../connection/DatabaseClient';
 import { migration001InitialSchema } from './001_initial_schema';
+import { migration002EncryptedCards } from './002_encrypted_cards';
 import { Migration } from './types';
 
-export const DEFAULT_MIGRATIONS: Migration[] = [migration001InitialSchema];
+export const DEFAULT_MIGRATIONS: Migration[] = [
+  migration001InitialSchema,
+  migration002EncryptedCards,
+];
 
 interface AppliedMigrationRow {
   version: number;

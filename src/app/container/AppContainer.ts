@@ -11,6 +11,7 @@ import { SqliteReminderRepository } from '@/src/features/reminders/infrastructur
 import { SettingsRepository } from '@/src/features/settings/application/repositories/SettingsRepository';
 import { SqliteSettingsRepository } from '@/src/features/settings/infrastructure/repositories/SqliteSettingsRepository';
 import { DatabaseClient } from '@/src/infrastructure/database/connection/DatabaseClient';
+import { EncryptionService } from '@/src/infrastructure/security/encryption/EncryptionService';
 
 export interface AppContainer {
   cards: CardRepository;
@@ -21,9 +22,12 @@ export interface AppContainer {
   settings: SettingsRepository;
 }
 
-export function createAppContainer(db: DatabaseClient): AppContainer {
+export function createAppContainer(
+  db: DatabaseClient,
+  encryption: EncryptionService
+): AppContainer {
   return {
-    cards: new SqliteCardRepository(db),
+    cards: new SqliteCardRepository(db, encryption),
     documents: new SqliteDocumentRepository(db),
     payments: new SqlitePaymentRepository(db),
     events: new SqliteEventRepository(db),

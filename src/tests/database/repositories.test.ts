@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 import { SqliteEventRepository } from '@/src/features/calendar/infrastructure/repositories/SqliteEventRepository';
 import { SqliteCardRepository } from '@/src/features/cards/infrastructure/repositories/SqliteCardRepository';
 import { SqliteDocumentRepository } from '@/src/features/documents/infrastructure/repositories/SqliteDocumentRepository';
@@ -5,7 +7,9 @@ import { SqlitePaymentRepository } from '@/src/features/payments/infrastructure/
 import { SqliteReminderRepository } from '@/src/features/reminders/infrastructure/repositories/SqliteReminderRepository';
 import { SqliteSettingsRepository } from '@/src/features/settings/infrastructure/repositories/SqliteSettingsRepository';
 import { runMigrations } from '@/src/infrastructure/database/migrations';
+import { AesGcmEncryptionService } from '@/src/infrastructure/security/encryption/AesGcmEncryptionService';
 
+import { InMemoryVaultKeyStore } from '../helpers/InMemoryVaultKeyStore';
 import { NodeSqliteTestClient } from '../helpers/NodeSqliteTestClient';
 
 describe('SQLite repositories CRUD', () => {
@@ -21,7 +25,12 @@ describe('SQLite repositories CRUD', () => {
   });
 
   it('performs CRUD on cards with parameterized SQL', async () => {
-    const repo = new SqliteCardRepository(db);
+    const keyStore = new InMemoryVaultKeyStore();
+    const encryption = new AesGcmEncryptionService(
+      keyStore,
+      async (count) => new Uint8Array(randomBytes(count))
+    );
+    const repo = new SqliteCardRepository(db, encryption);
     const created = await repo.create({
       cardName: "Test'; DROP TABLE cards; --",
       bankName: 'Test Bank',
