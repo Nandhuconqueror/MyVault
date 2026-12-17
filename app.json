@@ -9,13 +9,13 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.myvault.app",
+      "bundleIdentifier": "com.nandhukumar.myvault",
       "infoPlist": {
         "NSFaceIDUsageDescription": "MyVault uses Face ID to protect access to your encrypted wallet and documents."
       }
     },
     "android": {
-      "package": "com.myvault.app",
+      "package": "com.nandhukumar.myvault",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
