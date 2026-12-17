@@ -1,8 +1,8 @@
+import * as SplashScreen from 'expo-splash-screen';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { logger } from '@/src/core/logging/logger';
-import { LoadingState } from '@/src/shared/components';
 import { useAppTheme } from '@/src/shared/theme';
 
 import { initializeApp } from '../bootstrap/initApp';
@@ -41,6 +41,7 @@ export function AppContainerProvider({ children }: AppContainerProviderProps) {
   }, []);
 
   if (initError) {
+    void SplashScreen.hideAsync();
     return (
       <View
         style={[
@@ -70,13 +71,7 @@ export function AppContainerProvider({ children }: AppContainerProviderProps) {
   }
 
   if (!container) {
-    return (
-      <View
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
-      >
-        <LoadingState message="Preparing local storage..." />
-      </View>
-    );
+    return null;
   }
 
   return (

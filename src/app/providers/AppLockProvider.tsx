@@ -1,3 +1,4 @@
+import * as SplashScreen from 'expo-splash-screen';
 import { SymbolView } from 'expo-symbols';
 import React, {
   createContext,
@@ -23,7 +24,6 @@ import {
   getSecuritySettings,
   shouldLockOnResume,
 } from '@/src/features/settings/application/use-cases/securityUseCases';
-import { LoadingState } from '@/src/shared/components';
 import { useAppTheme } from '@/src/shared/theme';
 
 import { useAppContainer } from './AppContainerProvider';
@@ -165,17 +165,14 @@ export function AppLockProvider({ children }: AppLockProviderProps) {
     [appLockEnabled, timeoutSeconds, refreshSecuritySettings, lockNow]
   );
 
+  useEffect(() => {
+    if (initialized) {
+      void SplashScreen.hideAsync();
+    }
+  }, [initialized]);
+
   if (!initialized) {
-    return (
-      <View
-        style={[
-          styles.fullScreen,
-          { backgroundColor: theme.colors.background },
-        ]}
-      >
-        <LoadingState message="Checking security policy..." />
-      </View>
-    );
+    return null;
   }
 
   return (
