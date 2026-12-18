@@ -1,0 +1,6 @@
+@MyVault.Api_HostAddress = http://localhost:5289
+
+GET {{MyVault.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

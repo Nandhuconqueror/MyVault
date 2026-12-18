@@ -1,0 +1,38 @@
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.mvault
+GoogleService-Info.plist
+google-services.json
+
+# .NET / Visual Studio
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+
+# Node / React Native
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.metro-health-check*
+mobile/android/app/build/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/ios/Pods/
+mobile/ios/build/
+mobile/coverage/
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

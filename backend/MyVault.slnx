@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MyVault.Api/MyVault.Api.csproj" />
+    <Project Path="src/MyVault.Application/MyVault.Application.csproj" />
+    <Project Path="src/MyVault.Domain/MyVault.Domain.csproj" />
+    <Project Path="src/MyVault.Infrastructure/MyVault.Infrastructure.csproj" />
+    <Project Path="src/MyVault.Worker/MyVault.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MyVault.IntegrationTests/MyVault.IntegrationTests.csproj" />
+    <Project Path="tests/MyVault.SecurityTests/MyVault.SecurityTests.csproj" />
+    <Project Path="tests/MyVault.UnitTests/MyVault.UnitTests.csproj" />
+  </Folder>
+</Solution>
