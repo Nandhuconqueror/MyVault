@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using MyVault.Application.Auth;
 using MyVault.Application.Interfaces;
+using MyVault.Application.Reminders;
 using MyVault.Application.Vault;
 using MyVault.Infrastructure.Persistence;
 using MyVault.Infrastructure.Storage;
@@ -48,6 +49,8 @@ builder.Services.AddScoped<IDeviceRepository, EfDeviceRepository>();
 builder.Services.AddScoped<IAuditRepository, EfAuditRepository>();
 builder.Services.AddScoped<IVaultItemRepository, EfVaultItemRepository>();
 builder.Services.AddScoped<IAttachmentRepository, EfAttachmentRepository>();
+builder.Services.AddScoped<IReminderRepository, EfReminderRepository>();
+builder.Services.AddScoped<IReminderDeliveryRepository, EfReminderDeliveryRepository>();
 
 builder.Services.AddScoped<GetOrCreateProfileUseCase>();
 builder.Services.AddScoped<RegisterDeviceUseCase>();
@@ -55,6 +58,7 @@ builder.Services.AddScoped<ListDevicesUseCase>();
 builder.Services.AddScoped<RevokeDeviceUseCase>();
 builder.Services.AddScoped<VaultItemUseCases>();
 builder.Services.AddScoped<AttachmentUseCases>();
+builder.Services.AddScoped<ReminderUseCases>();
 
 var app = builder.Build();
 

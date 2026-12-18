@@ -10,6 +10,8 @@ public sealed class MyVaultDbContext(DbContextOptions<MyVaultDbContext> options)
     public DbSet<VaultItem> VaultItems => Set<VaultItem>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<Reminder> Reminders => Set<Reminder>();
+    public DbSet<ReminderDelivery> ReminderDeliveries => Set<ReminderDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -69,6 +71,29 @@ public sealed class MyVaultDbContext(DbContextOptions<MyVaultDbContext> options)
             b.Property(x => x.EventType).HasMaxLength(60).IsRequired();
             b.Property(x => x.CorrelationId).HasMaxLength(100);
             b.HasIndex(x => new { x.UserId, x.CreatedAt });
+        });
+
+        modelBuilder.Entity<Reminder>(b =>
+        {
+            b.ToTable("Reminders");
+            b.HasKey(x => x.ReminderId);
+            b.Property(x => x.TitleCiphertext).IsRequired();
+            b.Property(x => x.TimeZoneId).HasMaxLength(100).IsRequired();
+            b.Property(x => x.RecurrenceRule).HasMaxLength(500);
+            b.Property(x => x.ReminderOffsetsJson).HasMaxLength(500);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.HasIndex(x => new { x.Status, x.NextFireAtUtc });
+            b.HasIndex(x => new { x.UserId, x.DueAtUtc });
+        });
+
+        modelBuilder.Entity<ReminderDelivery>(b =>
+        {
+            b.ToTable("ReminderDeliveries");
+            b.HasKey(x => x.DeliveryId);
+            b.Property(x => x.IdempotencyKey).HasMaxLength(100).IsRequired();
+            b.HasIndex(x => x.IdempotencyKey).IsUnique();
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(x => x.ProviderMessageId).HasMaxLength(200);
         });
     }
 }
