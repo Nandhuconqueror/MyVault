@@ -1,0 +1,67 @@
+name: MyVault Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  backend-publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore
+      - run: dotnet build --no-restore --configuration Release
+      - run: dotnet test --no-build --configuration Release
+      - run: dotnet publish src/MyVault.Api/MyVault.Api.csproj -c Release -o ../dist/api
+      - run: dotnet publish src/MyVault.Worker/MyVault.Worker.csproj -c Release -o ../dist/worker
+
+  android-release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --ci
+      - name: Build Android Release AAB
+        working-directory: mobile/android
+        run: ./gradlew bundleRelease
+
+  ios-release:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Install CocoaPods
+        working-directory: mobile/ios
+        run: pod install
+      - name: Build iOS Archive
+        working-directory: mobile/ios
+        run: xcodebuild -workspace MyVault.xcworkspace -scheme MyVault -configuration Release -sdk iphoneos -archivePath build/MyVault.xcarchive archive CODE_SIGNING_ALLOWED=NO
