@@ -15,6 +15,7 @@ public sealed class MyVaultDbContext(DbContextOptions<MyVaultDbContext> options)
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
     public DbSet<NotificationEndpoint> NotificationEndpoints => Set<NotificationEndpoint>();
+    public DbSet<WrappedVaultKey> WrappedVaultKeys => Set<WrappedVaultKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -126,6 +127,15 @@ public sealed class MyVaultDbContext(DbContextOptions<MyVaultDbContext> options)
             b.Property(x => x.Provider).HasMaxLength(20).IsRequired();
             b.Property(x => x.TokenCiphertext).IsRequired();
             b.HasIndex(x => new { x.DeviceId, x.IsEnabled });
+        });
+
+        modelBuilder.Entity<WrappedVaultKey>(b =>
+        {
+            b.ToTable("WrappedVaultKeys");
+            b.HasKey(x => x.WrappedVaultKeyId);
+            b.Property(x => x.WrappedKeyMaterial).IsRequired();
+            b.Property(x => x.WrappingAlgorithm).HasMaxLength(60).IsRequired();
+            b.HasIndex(x => new { x.UserId, x.RevokedAt });
         });
     }
 }

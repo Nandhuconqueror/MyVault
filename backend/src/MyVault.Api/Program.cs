@@ -5,6 +5,7 @@ using MyVault.Application.Calendar;
 using MyVault.Application.Interfaces;
 using MyVault.Application.Reminders;
 using MyVault.Application.Settings;
+using MyVault.Application.Sync;
 using MyVault.Application.Vault;
 using MyVault.Infrastructure.Persistence;
 using MyVault.Infrastructure.Storage;
@@ -55,6 +56,7 @@ builder.Services.AddScoped<IReminderRepository, EfReminderRepository>();
 builder.Services.AddScoped<IReminderDeliveryRepository, EfReminderDeliveryRepository>();
 builder.Services.AddScoped<ICalendarEventRepository, EfCalendarEventRepository>();
 builder.Services.AddScoped<INotificationSettingsRepository, EfNotificationSettingsRepository>();
+builder.Services.AddScoped<IWrappedKeyRepository, EfWrappedKeyRepository>();
 
 builder.Services.AddScoped<GetOrCreateProfileUseCase>();
 builder.Services.AddScoped<RegisterDeviceUseCase>();
@@ -65,6 +67,7 @@ builder.Services.AddScoped<AttachmentUseCases>();
 builder.Services.AddScoped<ReminderUseCases>();
 builder.Services.AddScoped<CalendarEventUseCases>();
 builder.Services.AddScoped<NotificationSettingsUseCases>();
+builder.Services.AddScoped<AccountLifecycleUseCases>();
 
 var app = builder.Build();
 
