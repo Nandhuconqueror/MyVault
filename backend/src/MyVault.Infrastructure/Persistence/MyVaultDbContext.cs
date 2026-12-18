@@ -13,6 +13,8 @@ public sealed class MyVaultDbContext(DbContextOptions<MyVaultDbContext> options)
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<ReminderDelivery> ReminderDeliveries => Set<ReminderDelivery>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+    public DbSet<NotificationEndpoint> NotificationEndpoints => Set<NotificationEndpoint>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -107,6 +109,23 @@ public sealed class MyVaultDbContext(DbContextOptions<MyVaultDbContext> options)
             b.Property(x => x.RecurrenceRule).HasMaxLength(500);
             b.Property(x => x.ReminderOffsetsJson).HasMaxLength(500);
             b.HasIndex(x => new { x.UserId, x.EventDate });
+        });
+
+        modelBuilder.Entity<NotificationPreference>(b =>
+        {
+            b.ToTable("NotificationPreferences");
+            b.HasKey(x => x.NotificationPreferenceId);
+            b.Property(x => x.TimeZoneId).HasMaxLength(100).IsRequired();
+            b.HasIndex(x => x.UserId).IsUnique();
+        });
+
+        modelBuilder.Entity<NotificationEndpoint>(b =>
+        {
+            b.ToTable("NotificationEndpoints");
+            b.HasKey(x => x.NotificationEndpointId);
+            b.Property(x => x.Provider).HasMaxLength(20).IsRequired();
+            b.Property(x => x.TokenCiphertext).IsRequired();
+            b.HasIndex(x => new { x.DeviceId, x.IsEnabled });
         });
     }
 }
