@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\MyVault.Domain\MyVault.Domain.csproj" />
     <ProjectReference Include="..\..\src\MyVault.Application\MyVault.Application.csproj" />
+    <ProjectReference Include="..\..\src\MyVault.Infrastructure\MyVault.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
