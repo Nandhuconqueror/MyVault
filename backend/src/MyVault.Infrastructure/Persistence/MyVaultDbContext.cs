@@ -12,6 +12,7 @@ public sealed class MyVaultDbContext(DbContextOptions<MyVaultDbContext> options)
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<ReminderDelivery> ReminderDeliveries => Set<ReminderDelivery>();
+    public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -94,6 +95,18 @@ public sealed class MyVaultDbContext(DbContextOptions<MyVaultDbContext> options)
             b.HasIndex(x => x.IdempotencyKey).IsUnique();
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
             b.Property(x => x.ProviderMessageId).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<CalendarEvent>(b =>
+        {
+            b.ToTable("CalendarEvents");
+            b.HasKey(x => x.CalendarEventId);
+            b.Property(x => x.TitleCiphertext).IsRequired();
+            b.Property(x => x.EventType).HasConversion<string>().HasMaxLength(30).IsRequired();
+            b.Property(x => x.TimeZoneId).HasMaxLength(100).IsRequired();
+            b.Property(x => x.RecurrenceRule).HasMaxLength(500);
+            b.Property(x => x.ReminderOffsetsJson).HasMaxLength(500);
+            b.HasIndex(x => new { x.UserId, x.EventDate });
         });
     }
 }
