@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using MyVault.Application.Auth;
 using MyVault.Application.Interfaces;
-using MyVault.Infrastructure.Repositories;
+using MyVault.Application.Vault;
+using MyVault.Infrastructure.Persistence;
+using MyVault.Infrastructure.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,16 +24,37 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
-// Repositories (Phase 2 in-memory stores; replaced by EF Core + SQL Server in Phase 4)
-builder.Services.AddSingleton<IUserRepository, InMemoryUserRepository>();
-builder.Services.AddSingleton<IDeviceRepository, InMemoryDeviceRepository>();
-builder.Services.AddSingleton<IAuditRepository, InMemoryAuditRepository>();
+var useInMemory = builder.Configuration.GetValue<bool>("UseInMemoryDatabase");
+var connStr = builder.Configuration.GetConnectionString("DefaultConnection");
 
-// Use Cases
+builder.Services.AddDbContext<MyVaultDbContext>(options =>
+{
+    if (useInMemory || string.IsNullOrWhiteSpace(connStr))
+    {
+        options.UseInMemoryDatabase(builder.Configuration["InMemoryDatabaseName"] ?? "MyVaultDb");
+    }
+    else
+    {
+        options.UseSqlServer(connStr);
+    }
+});
+
+var blobRoot = builder.Configuration["BlobStorage:LocalRoot"]
+    ?? Path.Combine(Path.GetTempPath(), "myvault-blobs");
+builder.Services.AddSingleton<IBlobStorageService>(new LocalFileBlobStorageService(blobRoot));
+
+builder.Services.AddScoped<IUserRepository, EfUserRepository>();
+builder.Services.AddScoped<IDeviceRepository, EfDeviceRepository>();
+builder.Services.AddScoped<IAuditRepository, EfAuditRepository>();
+builder.Services.AddScoped<IVaultItemRepository, EfVaultItemRepository>();
+builder.Services.AddScoped<IAttachmentRepository, EfAttachmentRepository>();
+
 builder.Services.AddScoped<GetOrCreateProfileUseCase>();
 builder.Services.AddScoped<RegisterDeviceUseCase>();
 builder.Services.AddScoped<ListDevicesUseCase>();
 builder.Services.AddScoped<RevokeDeviceUseCase>();
+builder.Services.AddScoped<VaultItemUseCases>();
+builder.Services.AddScoped<AttachmentUseCases>();
 
 var app = builder.Build();
 
@@ -44,6 +68,7 @@ app.UseExceptionHandler(errorApp =>
             UnauthorizedAccessException => (StatusCodes.Status403Forbidden, "Forbidden"),
             KeyNotFoundException => (StatusCodes.Status404NotFound, "Not Found"),
             ArgumentException => (StatusCodes.Status400BadRequest, "Bad Request"),
+            FormatException => (StatusCodes.Status400BadRequest, "Bad Request"),
             _ => (StatusCodes.Status500InternalServerError, "Internal Server Error")
         };
 
