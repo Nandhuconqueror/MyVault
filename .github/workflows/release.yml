@@ -44,7 +44,9 @@ jobs:
       - run: npm test -- --ci
       - name: Build Android Release AAB
         working-directory: mobile/android
-        run: ./gradlew bundleRelease
+        run: |
+          chmod +x ./gradlew
+          ./gradlew bundleRelease --no-daemon
 
   ios-release:
     runs-on: macos-latest
